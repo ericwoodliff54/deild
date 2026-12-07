@@ -15,6 +15,23 @@ if (fs.existsSync(man)) {
   fs.writeFileSync(man, x);
   console.log('patched AndroidManifest.xml');
 }
+// Black flash at launch: the window behind the web view is dark on phones in dark mode until the first page paint.
+// Make every layer before the web view (launch splash, activity window, web view) white to match the in-app splash.
+const resDir = path.join(root, 'android/app/src/main/res/values');
+const stylesFile = path.join(resDir, 'styles.xml');
+if (fs.existsSync(stylesFile)) {
+  fs.writeFileSync(path.join(resDir, 'colors_deild.xml'), '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="deildSplashBackground">#FFFFFF</color>\n</resources>\n');
+  let st = fs.readFileSync(stylesFile, 'utf8');
+  if (!st.includes('deildSplashBackground')) {
+    // Force a light base theme so Android never paints the dark day/night window color.
+    st = st.replace('parent="Theme.AppCompat.DayNight.NoActionBar"', 'parent="Theme.AppCompat.Light.NoActionBar"');
+    st = st.replace('<item name="android:background">@null</item>', '<item name="android:background">@null</item>\n        <item name="android:windowBackground">@color/deildSplashBackground</item>\n        <item name="android:forceDarkAllowed">false</item>');
+    st = st.replace('<item name="android:background">@drawable/splash</item>', '<item name="android:background">@drawable/splash</item>\n        <item name="android:windowBackground">@color/deildSplashBackground</item>\n        <item name="windowSplashScreenBackground">@color/deildSplashBackground</item>\n        <item name="android:forceDarkAllowed">false</item>');
+    fs.writeFileSync(stylesFile, st);
+    console.log('patched styles.xml (white launch background)');
+  }
+}
+
 // Release signing and version numbers, only when the release workflow asks for them (it sets these environment variables).
 const gradle = path.join(root, 'android/app/build.gradle');
 if (fs.existsSync(gradle) && (process.env.KEYSTORE_FILE || process.env.VERSION_CODE)) {
