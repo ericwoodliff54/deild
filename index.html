@@ -21,6 +21,12 @@
     .bb-action:hover { background: #075985; }
     body.light-mode .bb-action, body.light-mode .bb-action span { color: #fff !important; }
     #splashScreen { background-color: #ffffff !important; }
+    .trial-banner { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; min-height:40px; margin-bottom:8px; padding:6px 12px; border-radius:12px; border:1px solid rgba(14,165,233,.40); background:rgba(14,165,233,.12); color:#7dd3fc; font-size:12px; font-weight:700; text-align:left; cursor:pointer; }
+    .trial-banner.hidden { display:none; }
+    .trial-banner small { font-weight:800; text-decoration:underline; white-space:nowrap; }
+    .trial-banner.ended { border-color:rgba(244,63,94,.45); background:rgba(244,63,94,.12); color:#fda4af; }
+    body.light-mode .trial-banner { color:#0369a1; background:#e0f2fe; border-color:#7dd3fc; }
+    body.light-mode .trial-banner.ended { color:#be123c; background:#ffe4e6; border-color:#fda4af; }
     .mono {
       font-family: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
       font-variant-numeric: tabular-nums;
@@ -305,6 +311,7 @@
 
     <!-- Compact profit bar (tap to expand) -->
     <div class="max-w-4xl mx-auto px-4 pb-2.5">
+     <button id="trialBanner" type="button" class="trial-banner hidden"><span id="trialBannerText"></span><small id="trialBannerAction">View plans</small></button>
      <div id="splitWarn" role="alert" class="hidden mb-2 text-[12px] font-semibold text-rose-200 bg-rose-500/15 border border-rose-500/40 rounded-xl px-3 py-2"></div>
      <div id="heroCard" class="bg-slate-800/80 border border-slate-700 rounded-2xl overflow-hidden">
       <button id="heroToggleBtn" type="button" aria-expanded="false" aria-controls="heroDetails" aria-label="Show or hide profit details" class="w-full min-h-[64px] flex items-center gap-2 hover:bg-white/5 px-3.5 py-2.5 text-left transition">
@@ -5372,6 +5379,14 @@
             if (status === 'pro') { t.textContent = 'Pro active'; sub.textContent = 'Thanks for supporting deild'; pb.textContent = 'Manage'; }
             else if (status === 'trial') { t.textContent = `Free trial: ${trialDaysLeft} day${trialDaysLeft === 1 ? '' : 's'} left`; sub.textContent = 'Everything is unlocked during the trial'; pb.textContent = 'View plans'; }
             else { t.textContent = 'Trial ended'; sub.textContent = 'View and export only until you subscribe'; pb.textContent = 'Subscribe'; }
+          } }
+        { const tb = document.getElementById('trialBanner'), tt = document.getElementById('trialBannerText'), ta = document.getElementById('trialBannerAction');
+          if (tb && tt) {
+            tb.classList.toggle('hidden', status === 'pro');
+            tb.classList.toggle('ended', status === 'expired');
+            if (status === 'trial') { tt.textContent = `Free trial: ${trialDaysLeft} day${trialDaysLeft === 1 ? '' : 's'} left, everything unlocked`; if (ta) ta.textContent = 'View plans'; }
+            else if (status === 'expired') { tt.textContent = 'Trial ended: view and export only'; if (ta) ta.textContent = 'Subscribe'; }
+            if (!tb._wired) { tb._wired = true; tb.addEventListener('click', () => this.openProModal()); }
           } }
         const sid = document.getElementById('supportIdLabel');
         if (sid) { const e = this.getEntitlement(); sid.textContent = e && e.installId ? 'Support ID: ' + e.installId : ''; }
