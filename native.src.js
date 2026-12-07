@@ -5,10 +5,11 @@ import { App } from '@capacitor/app';
 import { Camera } from '@capacitor/camera';
 import { Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
+import { SplashScreen } from '@capacitor/splash-screen';
 import { StatusBar } from '@capacitor/status-bar';
 import { Purchases } from '@revenuecat/purchases-capacitor';
 
 if (Capacitor.isNativePlatform()) {
   const root = window.Capacitor || Capacitor;
-  root.Plugins = Object.assign(root.Plugins || {}, { App, Camera, Filesystem, Share, StatusBar, Purchases });
+  root.Plugins = Object.assign(root.Plugins || {}, { App, Camera, Filesystem, Share, SplashScreen, StatusBar, Purchases });
 }

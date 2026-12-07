@@ -1781,6 +1781,12 @@
         const statusText = document.getElementById('splashStatusText');
         const skipBtn = document.getElementById('skipSplashBtn');
 
+        // Store app: the phone keeps its own launch screen up until this page has painted, so there is no black gap between the two.
+        try {
+          const NS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SplashScreen;
+          if (NS && NS.hide) requestAnimationFrame(() => requestAnimationFrame(() => { try { NS.hide({ fadeOutDuration: 120 }); } catch (e) {} }));
+        } catch (e) {}
+
         const dismiss = () => {
           splash.classList.add('opacity-0', 'pointer-events-none');
           setTimeout(() => {

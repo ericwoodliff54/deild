@@ -9,6 +9,13 @@
   "plugins": {
     "StatusBar": {
       "overlaysWebView": false
+    },
+    "SplashScreen": {
+      "launchShowDuration": 1500,
+      "launchAutoHide": true,
+      "launchFadeOutDuration": 120,
+      "backgroundColor": "#ffffff",
+      "showSpinner": false
     }
   }
 }

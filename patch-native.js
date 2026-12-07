@@ -30,6 +30,20 @@ if (fs.existsSync(stylesFile)) {
     st = st.replace('<item name="android:background">@null</item>', '<item name="android:background">@null</item>\n        <item name="android:windowBackground">@color/deildSplashBackground</item>\n        <item name="android:forceDarkAllowed">false</item>');
     st = st.replace('<item name="android:background">@drawable/splash</item>', '<item name="android:background">@drawable/splash</item>\n        <item name="android:windowBackground">@color/deildSplashBackground</item>\n        <item name="windowSplashScreenBackground">@color/deildSplashBackground</item>\n        <item name="android:forceDarkAllowed">false</item>');
     fs.writeFileSync(stylesFile, st);
+    // Android 12 and newer: set the system launch screen colour directly, so nothing else can decide it.
+    const v31 = path.join(root, 'android/app/src/main/res/values-v31');
+    fs.mkdirSync(v31, { recursive: true });
+    fs.writeFileSync(path.join(v31, 'styles.xml'), `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <item name="android:background">@drawable/splash</item>
+        <item name="android:windowBackground">@color/deildSplashBackground</item>
+        <item name="android:windowSplashScreenBackground">@color/deildSplashBackground</item>
+        <item name="windowSplashScreenBackground">@color/deildSplashBackground</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+</resources>
+`);
     console.log('patched styles.xml (white launch background)');
   }
 }
