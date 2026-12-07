@@ -324,7 +324,7 @@
         <div class="hidden" aria-hidden="true"><span id="heroNetProfit">$0.00</span></div>
         <div class="grid grid-cols-2 gap-3">
           <div class="bg-slate-950/50 p-3 rounded-xl">
-            <div class="text-xs font-medium text-slate-400">Sales (after fees)</div>
+            <div class="text-xs font-medium text-slate-400">Sales</div>
             <div id="heroGrossSales" class="text-lg font-bold text-white mono mt-0.5">$0.00</div>
           </div>
           <div class="bg-slate-950/50 p-3 rounded-xl">
@@ -3520,9 +3520,18 @@
           proj.sync = { code: data.code, secret: data.memberKey, recovery: data.recoveryCode, memberId: data.memberId, ownerId: data.memberId, version: data.version, updatedAt: data.updatedAt, base: cleanProj, members: {}, log: [], proposal: null, reset: null };
           this.saveState(true);
           this.renderAll();
-          this.showToast(`Shared as ${me.name}. Now invite your partners.`);
           this.pullActiveProjectSync(true);
           this.revealRecovery();
+          // Show the invite QR right away so Share leads straight to something scannable.
+          const others = proj.partners.filter(u => u.id !== me.id);
+          if (others.length === 1) {
+            this.showToast(`Shared as ${me.name}. Here is the invite for ${others[0].name}.`);
+            this.inviteForPartner(others[0]);
+          } else if (others.length > 1) {
+            this.showToast(`Shared as ${me.name}. Tap Invite next to each partner to show their QR.`);
+          } else {
+            this.showToast(`Shared as ${me.name}. Add a partner in the list above, then tap Invite to show their QR.`);
+          }
         } catch (err) {
           this.showToast('Sync error: ' + err.message);
         }
