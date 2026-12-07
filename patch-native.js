@@ -12,6 +12,8 @@ if (fs.existsSync(man)) {
   if (!x.includes('xmlns:tools')) x = x.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" ');
   if (!x.includes('SCHEDULE_EXACT_ALARM')) x = x.replace('</manifest>', '    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />\n</manifest>');
   if (!x.includes('android.hardware.camera')) x = x.replace('</manifest>', '    <uses-feature android:name="android.hardware.camera" android:required="false" />\n</manifest>');
+  // Keep Android cloud backup off: the app stores each partner's sign-in key on the phone, and a restored copy on a second phone would break "one phone per partner".
+  x = x.replace('android:allowBackup="true"', 'android:allowBackup="false"');
   fs.writeFileSync(man, x);
   console.log('patched AndroidManifest.xml');
 }
@@ -54,3 +56,34 @@ if (fs.existsSync(gradle) && (process.env.KEYSTORE_FILE || process.env.VERSION_C
   fs.writeFileSync(gradle, g);
   console.log('patched build.gradle for release');
 }
+
+// Code shrinking (R8) for the Play release only. It makes the app smaller and puts the mapping file inside the .aab, which clears Play's
+// "no deobfuscation file" warning. Test APKs stay unshrunk. The keep rules stop R8 from removing code that Capacitor and its plugins load by name.
+const proguard = path.join(root, 'android/app/proguard-rules.pro');
+if (fs.existsSync(gradle0()) && fs.existsSync(proguard) && process.env.KEYSTORE_FILE) {
+  let pr = fs.readFileSync(proguard, 'utf8');
+  if (!pr.includes('deild keep rules')) {
+    pr += `
+# deild keep rules
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,Exceptions,SourceFile,LineNumberTable
+-keep class com.getcapacitor.** { *; }
+-keep class com.capacitorjs.** { *; }
+-keep class com.twinravensdigital.deild.** { *; }
+-keep class com.revenuecat.** { *; }
+-keep class com.android.billingclient.** { *; }
+-keep public class * extends com.getcapacitor.Plugin
+-keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }
+-keepclassmembers class * { @com.getcapacitor.PluginMethod <methods>; @com.getcapacitor.annotation.PermissionCallback <methods>; @com.getcapacitor.annotation.ActivityCallback <methods>; }
+-dontwarn com.revenuecat.**
+-dontwarn kotlinx.**
+`;
+    fs.writeFileSync(proguard, pr);
+  }
+  let g0 = fs.readFileSync(gradle0(), 'utf8');
+  if (/minifyEnabled false/.test(g0)) {
+    g0 = g0.replace(/minifyEnabled false/, 'minifyEnabled true');
+    fs.writeFileSync(gradle0(), g0);
+    console.log('turned on code shrinking for the release build');
+  }
+}
+function gradle0() { return path.join(root, 'android/app/build.gradle'); }
