@@ -85,5 +85,12 @@ if (fs.existsSync(gradle0()) && fs.existsSync(proguard) && process.env.KEYSTORE_
     fs.writeFileSync(gradle0(), g0);
     console.log('turned on code shrinking for the release build');
   }
+  // Native debug symbols: clears Play's "you've not uploaded debug symbols" warning. The symbols go inside the .aab, nothing to upload by hand.
+  g0 = fs.readFileSync(gradle0(), 'utf8');
+  if (!g0.includes('debugSymbolLevel')) {
+    g0 = g0.replace(/(minifyEnabled true)/, "$1\n            ndk { debugSymbolLevel 'SYMBOL_TABLE' }");
+    fs.writeFileSync(gradle0(), g0);
+    console.log('added native debug symbols to the release build');
+  }
 }
 function gradle0() { return path.join(root, 'android/app/build.gradle'); }
