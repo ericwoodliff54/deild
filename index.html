@@ -644,7 +644,7 @@
         </div>
 
         <div id="manualJoinBox" class="hidden flex flex-col sm:flex-row gap-2">
-          <input type="text" id="manualJoinTokenInput" placeholder="Paste invite or recovery code (DEILD_INVITE:... / DEILD_RECOVER:...)" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white mono placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+          <input type="text" id="manualJoinTokenInput" placeholder="Paste invite link or recovery code" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white mono placeholder-slate-500 focus:outline-none focus:border-indigo-500">
           <button type="button" id="submitManualJoinBtn" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shrink-0">Join Ledger</button>
         </div>
 
@@ -1583,6 +1583,19 @@
         };
         reader.readAsDataURL(file);
       });
+    }
+
+    // --- INVITE LINKS ---
+    // Invite QR codes hold a web link, so a phone camera without the app lands on a page that explains what to do (not a web search).
+    // The invite itself sits after the # in the link, which browsers never send to any server.
+    const INVITE_PAGE = 'https://twinravensdigital.com/deild-invite.html#';
+    function inviteLink(text) { return INVITE_PAGE + encodeURIComponent(text); }
+    function looksLikeInvite(s) { return /^(?:DEILD|BB)_INVITE:/i.test(s) || /deild-invite\.html#/i.test(s); }
+    function parseInviteInput(s) {
+      s = String(s || '').trim();
+      const m = /deild-invite\.html#(\S+)$/i.exec(s);
+      if (m) { try { return decodeURIComponent(m[1]).trim(); } catch (e) { return m[1].trim(); } }
+      return s;
     }
 
     // --- BILLING ---
@@ -2890,11 +2903,11 @@
         const shareInviteBtn = document.getElementById('shareInviteBtn');
         const closeInviteBtn = document.getElementById('closeInviteBtn');
         if (copyInviteBtn) copyInviteBtn.addEventListener('click', () => {
-          const t = this.inviteTextLabel.textContent;
+          const t = this.inviteTextLabel.dataset.link || this.inviteTextLabel.textContent;
           navigator.clipboard?.writeText(t).then(() => this.showToast('Invite copied')).catch(() => this.showToast('Copy not supported on this browser'));
         });
         if (shareInviteBtn) shareInviteBtn.addEventListener('click', () => {
-          const t = this.inviteTextLabel.textContent;
+          const t = this.inviteTextLabel.dataset.link || this.inviteTextLabel.textContent;
           if (navigator.share) navigator.share({ title: 'deild invite', text: t }).catch(() => {});
           else navigator.clipboard?.writeText(t).then(() => this.showToast('Invite copied'));
         });
@@ -3578,10 +3591,11 @@
             const text = `DEILD_INVITE:${proj.sync.code}:${data.token}`;
             this.inviteBoxTitle.textContent = `Invite for ${partner.name}. Have them scan this or paste the text.`;
             this.inviteTextLabel.textContent = text;
+            this.inviteTextLabel.dataset.link = inviteLink(text);
             this.inviteQrContainer.innerHTML = '';
             if (typeof window.qrcode === 'function') {
               const qr = window.qrcode(0, 'M');
-              qr.addData(text);
+              qr.addData(inviteLink(text));
               qr.make();
               this.inviteQrContainer.innerHTML = qr.createImgTag(4, 2);
             }
@@ -3606,7 +3620,7 @@
           this.showToast('Cannot reach deild right now. Check your connection and try again.');
           return;
         }
-        const raw = (rawInput || '').trim();
+        const raw = parseInviteInput(rawInput);
         const recoverMatch = /^(?:DEILD|BB)_RECOVER:([^:\s]+):([^:\s]+):(\S+)$/i.exec(raw);
         const isInvite = /^(?:DEILD|BB)_INVITE:/i.test(raw);
         let code = '', secret = '';
@@ -4232,7 +4246,7 @@
                 ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
                 const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
                 const code = jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
-                if (code && /^(?:DEILD|BB)_INVITE:/i.test(code.data)) {
+                if (code && looksLikeInvite(code.data)) {
                   const raw = code.data;
                   this.stopJoinSyncScanner();
                   await this.joinSyncFromToken(raw);
