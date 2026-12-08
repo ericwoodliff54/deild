@@ -9,11 +9,12 @@
  *   POST /register             -> gives a new install a signed token and starts its server-side trial clock
  *   GET  /entitlement          -> trial / paid status and this month's AI use for the calling install
  *   POST /revenuecat-webhook   -> RevenueCat tells the worker who has paid (set REVENUECAT_WEBHOOK_AUTH)
+ *   POST /entitlement/refresh  -> after Restore or a purchase, asks RevenueCat directly whether this install is subscribed (set REVENUECAT_SECRET_KEY)
  *   POST /admin/grant          -> you (the owner) give an install paid access, for testers (set ADMIN_SECRET)
  *
  * Required Secret: GEMINI_API_KEY
  * Required Secret: TOKEN_SECRET   (a long random string; signs install tokens. Without it the AI and sync routes refuse to run.)
- * Optional Secrets: REVENUECAT_WEBHOOK_AUTH, ADMIN_SECRET
+ * Optional Secrets: REVENUECAT_WEBHOOK_AUTH, REVENUECAT_SECRET_KEY (RevenueCat secret API key v1, starts with sk_), ADMIN_SECRET
  * Required: KV Binding BB_SYNC_DB (install records, AI counters, and sync rooms until Durable Objects are on)
  * Recommended: Durable Object binding BB_ROOM -> class BBRoom (see wrangler.toml). It serialises every change to a sync room so two
  *   phones pushing at the same moment cannot overwrite each other. Without it the worker falls back to KV with a best-effort check.
@@ -488,6 +489,27 @@ Return ONLY valid JSON (no markdown fences) with this exact shape:
     const who = await requireInstall(request, env, false);
     if (who.error) return who.error;
     return jsonResponse({ ok: true, installId: who.installId, entitlement: who.ent, ai: await aiInfo(env, who.installId, who.ent.status) });
+  }
+
+  // Restore and purchase: ask RevenueCat directly whether this install has an active subscription, so the answer does not depend on
+  // webhook timing or on an earlier install's record. Only ever raises paid time, and only for the calling install's own id.
+  if (url.pathname === '/entitlement/refresh' && request.method === 'POST') {
+    const who = await requireInstall(request, env, false);
+    if (who.error) return who.error;
+    if (!env.REVENUECAT_SECRET_KEY) return jsonResponse({ error: 'Not configured.', code: 'norc' }, 404);
+    if (!checkEdgeRateLimit(ip, 'entitlement-refresh', 20)) return jsonResponse({ error: 'Please wait a moment and try again.' }, 429);
+    let until = 0;
+    try {
+      const r = await fetch(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(who.installId)}`, { headers: { Authorization: 'Bearer ' + env.REVENUECAT_SECRET_KEY, 'Content-Type': 'application/json' } });
+      if (!r.ok) return jsonResponse({ error: 'Could not check the store right now.', code: 'rc' }, 502);
+      const d = await r.json().catch(() => ({}));
+      const ents = (d && d.subscriber && d.subscriber.entitlements) || {};
+      Object.values(ents).forEach((e) => { const t = e && e.expires_date ? Date.parse(e.expires_date) : 0; if (t > until) until = t; });
+    } catch (e) { return jsonResponse({ error: 'Could not check the store right now.', code: 'rc' }, 502); }
+    const rec = who.rec;
+    if (until > Date.now() && until > (rec.paidUntil || 0)) { rec.paidUntil = until; await putInstall(env, who.installId, rec); }
+    const ent = entitlementOf(rec);
+    return jsonResponse({ ok: true, installId: who.installId, entitlement: ent, ai: await aiInfo(env, who.installId, ent.status) });
   }
 
   // RevenueCat calls this when someone subscribes, renews, or lets a subscription lapse. Set the webhook's Authorization header

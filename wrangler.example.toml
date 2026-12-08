@@ -25,5 +25,6 @@ new_sqlite_classes = ["BBRoom"]
 #   TOKEN_SECRET     a long random string, e.g. the output of: openssl rand -hex 32
 #   ADMIN_SECRET     (optional) lets you give a tester paid access with /admin/grant
 #   REVENUECAT_WEBHOOK_AUTH   (optional, for later) the Authorization value RevenueCat sends to /revenuecat-webhook
+#   REVENUECAT_SECRET_KEY     (recommended with subscriptions) RevenueCat secret API key v1 (starts with sk_), lets Restore Purchases ask RevenueCat directly
 # Optional plain variables:
 #   ALLOWED_ORIGINS = "https://ericwoodliff54.github.io,capacitor://localhost"

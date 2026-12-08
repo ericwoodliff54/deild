@@ -1632,6 +1632,7 @@
           return { ok: true };
         } catch (e) {
           if (e && (e.userCancelled || e.code === '1' || e.code === 1)) return { cancelled: true };
+          if (e && (String(e.code) === '6' || /already (purchased|subscribed|own)/i.test(String(e.message || '')) || /already_purchased/i.test(String(e.underlyingErrorMessage || '')))) return { alreadyOwned: true };
           return { error: (e && e.message) || 'The purchase did not go through.' };
         }
       },
@@ -5485,8 +5486,8 @@
         return e && e.installId ? e.installId : '';
       }
       // After a purchase the store tells RevenueCat, RevenueCat tells the worker. That takes a moment, so ask the worker a few times.
-      async waitForPaidStatus() {
-        for (let i = 0; i < 8; i++) {
+      async waitForPaidStatus(tries = 8) {
+        for (let i = 0; i < tries; i++) {
           await this.ensureSession();
           if (this.getTierState().status === 'pro') return true;
           await new Promise((r) => setTimeout(r, 1500));
@@ -5503,7 +5504,9 @@
           if (!id) { this.showToast('Cannot reach deild right now. Check your connection and try again.'); return; }
           const r = await BILLING.purchase(this.selectedPlan || 'yearly', id);
           if (r.cancelled) return;
+          if (r.alreadyOwned) { this.showToast('This Google Play account is already subscribed. Restoring it now.'); await this.handleRestore(); return; }
           if (r.error) { this.showToast(r.error); return; }
+          await this.refreshFromStore();
           const ok = await this.waitForPaidStatus();
           this.showToast(ok ? 'You are subscribed. Thank you!' : 'Purchase received. It can take a minute to show up. Reopen the app if it does not.');
         } finally { btn.disabled = false; this.renderPaywall(); }
@@ -5514,8 +5517,21 @@
         if (!id) { this.showToast('Cannot reach deild right now. Check your connection and try again.'); return; }
         const r = await BILLING.restore(id);
         if (r.error) { this.showToast(r.error); return; }
-        const ok = await this.waitForPaidStatus();
-        this.showToast(ok ? 'Your subscription is restored.' : 'No active subscription was found for this Google Play account.');
+        await this.refreshFromStore();
+        const ok = await this.waitForPaidStatus(14);
+        this.renderPaywall();
+        this.showToast(ok ? 'Your subscription is restored.' : 'No active subscription was found yet. If you subscribed with this Google Play account, wait a minute and reopen the app.');
+      }
+      // Asks the worker to check with RevenueCat right now (the worker only ever raises paid time). Quietly does nothing if it is not set up.
+      async refreshFromStore() {
+        try {
+          const base = this.getWorkerUrl(); const token = this.getToken();
+          if (!base || !token) return false;
+          const r = await fetch(`${base}/entitlement/refresh`, { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
+          if (!r.ok) return false;
+          this.storeEntitlement(await r.json());
+          return true;
+        } catch (e) { return false; }
       }
 
       openProModal(reason = '') {
