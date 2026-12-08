@@ -1740,6 +1740,7 @@
           this.renderAll();
           this.renderProfileSummary();
           this.showToast(first ? 'Welcome, ' + prof.name + '!' : 'Profile saved');
+          if (this._pendingInvite) { const p = this._pendingInvite; this._pendingInvite = null; this._lastInviteAt = 0; setTimeout(() => this.handleInviteUrl(p), 900); }
         });
         document.getElementById('profileCancelBtn').addEventListener('click', () => document.getElementById('profileModal').classList.add('hidden'));
         const editBtn = document.getElementById('editProfileBtn');
@@ -3611,6 +3612,18 @@
         } else {
           go();
         }
+      }
+
+      // An invite link was tapped or scanned outside the app (Android opens deild for twinravensdigital.com/deild-invite links).
+      handleInviteUrl(url) {
+        const raw = parseInviteInput(url);
+        if (!/^(?:DEILD|BB)_INVITE:/i.test(raw)) return;
+        const now = Date.now();
+        if (this._lastInviteRaw === raw && now - (this._lastInviteAt || 0) < 8000) return;
+        this._lastInviteRaw = raw; this._lastInviteAt = now;
+        if (!this.getProfile()) { this._pendingInvite = raw; this.showToast('Set up your profile first. Your invite will open right after.'); return; }
+        this._pendingInvite = null;
+        this.showConfirm('Join this shared project?', 'A partner invited you to a shared deild project. Joining adds it to this phone.', () => this.joinSyncFromToken(raw));
       }
 
       async joinSyncFromToken(rawInput) {
@@ -6760,6 +6773,10 @@
     try {
       const AppPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
       if (BILLING.isNative() && AppPlugin && AppPlugin.addListener) {
+        // Invite links that open the app (cold start or already running).
+        const openInvite = (u) => { if (!u) return; let tries = 0; const go = () => { if (window.app && window.app.handleInviteUrl) window.app.handleInviteUrl(u); else if (tries++ < 20) setTimeout(go, 300); }; go(); };
+        try { AppPlugin.addListener('appUrlOpen', (e) => openInvite(e && e.url)); } catch (e) {}
+        try { if (AppPlugin.getLaunchUrl) AppPlugin.getLaunchUrl().then((r) => openInvite(r && r.url)).catch(() => {}); } catch (e) {}
         AppPlugin.addListener('backButton', () => {
           const open = [...document.querySelectorAll('[id$="Modal"], #confirmDialog, #splashScreen')].filter((el) => el.classList && el.classList.contains('fixed') && !el.classList.contains('hidden'));
           const top = open.sort((a, b) => (parseInt(getComputedStyle(b).zIndex, 10) || 0) - (parseInt(getComputedStyle(a).zIndex, 10) || 0))[0];

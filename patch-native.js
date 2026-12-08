@@ -12,6 +12,14 @@ if (fs.existsSync(man)) {
   if (!x.includes('xmlns:tools')) x = x.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" ');
   if (!x.includes('SCHEDULE_EXACT_ALARM')) x = x.replace('</manifest>', '    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />\n</manifest>');
   if (!x.includes('android.hardware.camera')) x = x.replace('</manifest>', '    <uses-feature android:name="android.hardware.camera" android:required="false" />\n</manifest>');
+  // Invite links (twinravensdigital.com/deild-invite) open the app when it is installed. Needs assetlinks.json on the website.
+  if (!x.includes('deild-invite')) x = x.replace('</activity>', `    <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="twinravensdigital.com" android:pathPrefix="/deild-invite" />
+            </intent-filter>
+        </activity>`);
   // Keep Android cloud backup off: the app stores each partner's sign-in key on the phone, and a restored copy on a second phone would break "one phone per partner".
   x = x.replace('android:allowBackup="true"', 'android:allowBackup="false"');
   fs.writeFileSync(man, x);
